@@ -1,7 +1,30 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readlink, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { modelArgs, record, text, type EngineAdapter } from '#executor/runner.js';
+
+function skillLink(path: string): Promise<string | undefined> {
+  return readlink(path).catch(error => {
+    if (error.code === 'ENOENT' || error.code === 'EINVAL') return undefined;
+    throw error;
+  });
+}
+
+async function mountSkills(cwd: string, directory?: string): Promise<(() => Promise<void>) | undefined> {
+  const project = join(cwd, '.qwen');
+  const mount = join(project, 'skills');
+  const previous = await skillLink(mount);
+  const workitemDir = resolve(cwd, '../..');
+  if (previous && /^\d+[\\/]attempt-[^\\/]+[\\/]dispatch-skills$/.test(relative(workitemDir, previous))) {
+    // A stopped executor can leave its link in the stable session directory.
+    await unlink(mount);
+  }
+  if (!directory) return undefined;
+  await mkdir(project, { recursive: true });
+  // Never replace a user-provided directory or a link outside this work item.
+  await symlink(directory, mount, 'dir');
+  return async () => { if (await skillLink(mount) === directory) await unlink(mount); };
+}
 
 export const adapter: EngineAdapter = {
   engine: 'qwencode',
@@ -14,7 +37,10 @@ export const adapter: EngineAdapter = {
     await mkdir(cwd, { recursive: true, mode: 0o700 });
     // Qwen Code loads --mcp-config as literal JSON, without expanding environment variables.
     const configDir = await mkdtemp(join(tmpdir(), 'autowonder-qwen-mcp-'));
-    const cleanup = () => rm(configDir, { recursive: true, force: true });
+    let unmount: (() => Promise<void>) | undefined;
+    const cleanup = async () => {
+      try { await unmount?.(); } finally { await rm(configDir, { recursive: true, force: true }); }
+    };
     const config = join(configDir, 'mcp.json');
     try {
       await writeFile(config, JSON.stringify({
@@ -26,6 +52,7 @@ export const adapter: EngineAdapter = {
           },
         },
       }), { mode: 0o600 });
+      unmount = await mountSkills(cwd, options.skills?.directory);
     } catch (error) {
       await cleanup();
       throw error;

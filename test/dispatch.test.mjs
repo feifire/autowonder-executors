@@ -16,6 +16,7 @@ const hash = (algorithm, bytes) => createHash(algorithm).update(bytes).digest('h
 const fixture = `#!/usr/bin/env node
 const fs = require('node:fs');
 const engine = process.env.FIXTURE_ENGINE;
+const path = require('node:path');
 const emit = event => console.log(JSON.stringify(event));
 let prompt = '';
 process.stdin.setEncoding('utf8');
@@ -48,6 +49,19 @@ process.stdin.on('end', () => {
     emit({ type: 'step_start', sessionID: '${openCodeSession}', part: {type:'step-start'} });
   } else {
     emit({ type: 'thread.started', thread_id: '${sessionId}' });
+  }
+  if (prompt.includes('first task')) {
+    if (!prompt.includes('Assigned AutoWonder skills') || !prompt.includes('dispatch-test-skill')) process.exit(9);
+    const settings = engine === 'opencode' ? JSON.parse(fs.readFileSync('opencode.json')) : {};
+    const skill = {
+      codex: '.agents/skills/dispatch-test-skill/SKILL.md',
+      pi: process.argv[process.argv.indexOf('--skill') + 1],
+      qwencode: '.qwen/skills/dispatch-test-skill/SKILL.md',
+      opencode: settings.skills?.[0] && path.join(settings.skills[0], 'dispatch-test-skill', 'SKILL.md'),
+    }[engine];
+    if (!skill || fs.readFileSync(skill, 'utf8') !== 'Skill fixture') process.exit(10);
+  } else if (engine === 'qwencode' && fs.existsSync('.qwen/skills')) {
+    process.exit(11);
   }
   if (prompt.includes('pause this task')) {
     setInterval(() => {}, 1000);
@@ -83,11 +97,20 @@ async function startFixture(t, engine) {
     const dir = join(root, content);
     await mkdir(dir);
     await writeFile(join(dir, 'workitem.md'), content);
-    await writeFile(join(dir, 'manifest.json'), JSON.stringify({
-      schemaVersion: 'autoWonder.taskPackage.v1',
-      fileDigests: { 'workitem.md': 'sha256:' + hash('sha256', content) },
-    }));
-    execFileSync('python3', ['-m', 'zipfile', '-c', 'package.zip', 'manifest.json', 'workitem.md'], { cwd: dir });
+    const fileDigests = { 'workitem.md': 'sha256:' + hash('sha256', content) };
+    const entries = ['manifest.json', 'workitem.md'];
+    if (content === 'first task') {
+      const skillPath = 'capabilities/skills/dispatch-test-skill';
+      const skills = JSON.stringify({ skills: [{ name: 'dispatch-test-skill', path: skillPath, required: true }] });
+      await mkdir(join(dir, skillPath), { recursive: true });
+      await writeFile(join(dir, skillPath, 'SKILL.md'), 'Skill fixture');
+      await writeFile(join(dir, 'skills.json'), skills);
+      fileDigests['skills.json'] = 'sha256:' + hash('sha256', skills);
+      fileDigests[skillPath + '/SKILL.md'] = 'sha256:' + hash('sha256', 'Skill fixture');
+      entries.push('skills.json', 'capabilities');
+    }
+    await writeFile(join(dir, 'manifest.json'), JSON.stringify({ schemaVersion: 'autoWonder.taskPackage.v1', fileDigests }));
+    execFileSync('python3', ['-m', 'zipfile', '-c', 'package.zip', ...entries], { cwd: dir });
     files.set(content, await readFile(join(dir, 'package.zip')));
   }
 

@@ -26,6 +26,10 @@ export const adapter: EngineAdapter = {
       '-e', 'builtin:mcp', '-e', 'builtin:tool-search', '--tools', '+tool_search',
       '--session-dir', sessionDir, ...model,
     ];
+    const skills = options.skills;
+    if (skills) {
+      for (const name of skills.names) args.push('--skill', join(skills.directory, name, 'SKILL.md'));
+    }
     if (!options.allowNetwork) args.push('--exclude-tools', 'bash');
     if (options.resumeSessionId) args.push('--fork', options.resumeSessionId);
     return { args };

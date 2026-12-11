@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
+import type { SkillCatalog } from './skills.js';
 
 export type Engine = 'codex' | 'pi' | 'qwencode' | 'opencode';
 export const TOKEN_ENV = 'AWCE_DISPATCH_MCP_TOKEN';
@@ -14,6 +15,7 @@ export interface RunnerOptions {
   readonly mcpToken: string;
   readonly allowNetwork: boolean;
   readonly sessionDir?: string;
+  readonly skills?: SkillCatalog;
   readonly resumeSessionId?: string;
   readonly timeoutMs: number;
   readonly signal?: AbortSignal;

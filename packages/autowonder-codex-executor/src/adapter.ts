@@ -1,9 +1,21 @@
+import { mkdir, readlink, symlink } from 'node:fs/promises';
+import { join } from 'node:path';
 import { TOKEN_ENV, modelArgs, record, text, type EngineAdapter } from '#executor/runner.js';
 
 export const adapter: EngineAdapter = {
   engine: 'codex',
   defaultBin: 'codex',
-  prepare(_cwd, options) {
+  async prepare(cwd, options) {
+    const skills = options.skills;
+    if (skills) {
+      const config = join(cwd, '.agents');
+      await mkdir(config, { recursive: true });
+      const mount = join(config, 'skills');
+      await symlink(skills.directory, mount, 'dir').catch(async error => {
+        // A fallback from a missing native session can reuse this capsule.
+        if (error.code !== 'EEXIST' || await readlink(mount) !== skills.directory) throw error;
+      });
+    }
     const model = modelArgs(options);
     const args = [
       'exec', '--json', '--skip-git-repo-check', '--sandbox', 'workspace-write',

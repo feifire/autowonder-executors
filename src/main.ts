@@ -8,6 +8,7 @@ import { authenticatedWsUrl, httpBase, loadConfig, type ExecutorConfig } from '.
 import type { ServerFrame, TaskDispatchFrame, TaskHandoffFrame, TaskPausedFrame, TaskResultFrame } from './frames.js';
 import { buildPrompt } from './prompt.js';
 import { isSessionId, runAgent, type EngineAdapter } from './runner.js';
+import { prepareSkills } from './skills.js';
 import { WsClient } from './ws.js';
 
 const VERSION = '0.1.0';
@@ -63,7 +64,17 @@ async function runDispatch(
   });
 
   const capsule = await buildCapsule(frame, config.workspaceRoot, progress, base, config.executorToken);
+  const mcpUrl = `${base}/api/mcp`;
+  const skills = await prepareSkills({
+    capsule: capsule.root, packageDir: capsule.packageDir, mcpUrl, mcpToken, onProgress: progress,
+  });
   let prompt = await buildPrompt(capsule);
+  if (skills) {
+    const entries = skills.names.map(name => adapter.engine === 'pi'
+      ? `- ${name} — use the read tool on ${join(skills.directory, name, 'SKILL.md')}`
+      : `- ${name}`);
+    prompt += `\n\n## Assigned AutoWonder skills\nUse the CLI's skill discovery to load the applicable assigned skill before proceeding. Resolve any relative references from the directory containing its SKILL.md.\n${entries.join('\n')}`;
+  }
   prompt += `\n\n## Dispatch policy\nAttempt: ${frame.attempt}\nGit commit: ${frame.allowCommit ? 'allowed' : 'prohibited'}\nGit push: ${frame.allowPush ? 'allowed' : 'prohibited'}\nNetwork access from shell commands: ${frame.allowNetwork ? 'allowed' : 'prohibited'}\n`;
   if (frame.resumeCheckpointUrl) {
     try {
@@ -82,8 +93,9 @@ async function runDispatch(
   const run = (resumeSessionId?: string) => runAgent(capsule.root, prompt, {
     adapter, bin: config.agentBin,
     ...(config.agentModel ? { model: config.agentModel } : {}),
-    mcpUrl: `${base}/api/mcp`, mcpToken, allowNetwork: frame.allowNetwork === true,
+    mcpUrl, mcpToken, allowNetwork: frame.allowNetwork === true,
     sessionDir: capsule.sessionDir,
+    ...(skills ? { skills } : {}),
     ...(resumeSessionId ? { resumeSessionId } : {}),
     timeoutMs: config.timeoutMs, signal, onProgress: progress,
     onSessionId: (id) => {

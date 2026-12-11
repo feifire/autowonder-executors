@@ -28,6 +28,7 @@ export const adapter: EngineAdapter = {
           },
         },
       },
+      ...(options.skills ? { skills: [options.skills.directory] } : {}),
       permissions: [
         deny('external_directory'),
         { action: 'external_directory', resource: capsule, effect: 'allow' },

@@ -84,6 +84,17 @@ WebSocket 地址以 `/ws/executor` 结尾，本机示例为 `ws://127.0.0.1:7001
 | `AWCE_AGENT_TIMEOUT_MS` | 单次引擎运行的超时，默认 `1800000` 毫秒 |
 | `AWCE_LOG_LEVEL` | 日志级别，默认 `info`，也可用 `debug`、`warn`、`error` |
 
+## 工单绑定技能
+
+执行器读取任务包的 `skills.json`，优先使用包内技能文件。每次派发单独准备完整技能目录，保留 `SKILL.md` 和相邻的脚本、参考文件。技能未随包到达时，如果清单提供技能 ID 和 SHA-256，执行器使用该派发的 MCP 凭据下载并校验 ZIP 或 TAR.GZ。必需技能无法准备时，派发会返回失败。可选技能会记录进度并跳过。
+
+| 引擎 | 技能发现入口 |
+| --- | --- |
+| Codex | 任务目录的 `.agents/skills` |
+| Pi | 每个技能的 `--skill <SKILL.md>` |
+| Qwen Code | 原生项目目录 `.qwen/skills`，进程结束后移除本次挂载 |
+| OpenCode | 本次运行配置的 `skills` 目录 |
+
 ## 派发与恢复
 
 执行器校验任务包大小、摘要和提供的 Ed25519 签名，通过每次派发专用的 MCP token 连接 AutoWonder。它上传交付物与检查点，并发送 V2 结果及交接提案。收到暂停指令后，它停止引擎并回传暂停检查点。
