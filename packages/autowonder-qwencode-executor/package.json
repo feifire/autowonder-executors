@@ -1,0 +1,27 @@
+{
+  "name": "autowonder-qwencode-executor",
+  "version": "0.1.0",
+  "description": "Qwen Code executor for AutoWonder Community Edition",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "bin": {
+    "autowonder-qwencode-executor": "dist/index.js"
+  },
+  "imports": {
+    "#executor/*": "./dist/shared/*"
+  },
+  "scripts": {
+    "start": "node dist/index.js",
+    "prepack": "npm --prefix ../.. run build"
+  },
+  "dependencies": {
+    "ws": "8.22.0"
+  }
+}

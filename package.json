@@ -1,0 +1,27 @@
+{
+  "name": "autowonder-executors",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AutoWonder executor workspaces and shared scheduler runtime",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/stage-packages.mjs",
+    "start:codex": "npm run start --workspace autowonder-codex-executor",
+    "start:pi": "npm run start --workspace autowonder-pi-executor",
+    "test": "npm run build && node --test",
+    "start:qwencode": "npm run start --workspace autowonder-qwencode-executor",
+    "start:opencode": "npm run start --workspace autowonder-opencode-executor"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "@types/ws": "8.18.2",
+    "typescript": "5.9.3"
+  },
+  "workspaces": [
+    "packages/*"
+  ]
+}
